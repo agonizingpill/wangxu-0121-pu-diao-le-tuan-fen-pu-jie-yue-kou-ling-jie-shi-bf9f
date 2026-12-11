@@ -1,4 +1,5 @@
 """Validate scalar transport fields at the command boundary."""
+from math import isfinite
 import unicodedata
 from runtime.errors import BusinessError
 
@@ -23,8 +24,23 @@ def require_int(body, name, lower, upper, *, default=_MISSING):
     raise BusinessError(f"{name} expects an integer from {lower} to {upper}", 400, code="invalid_field")
 
 
-def require_bool(body, name):
+def require_bool(body, name, *, default=_MISSING):
+    if name not in body and default is not _MISSING:
+        return int(bool(default))
     value = body.get(name, _MISSING)
     if type(value) is bool:
         return int(value)
     raise BusinessError(f"{name} expects a boolean", 400, code="invalid_field")
+
+
+def require_number(body, name, lower, upper, *, default=_MISSING):
+    value = body.get(name, default)
+    if (
+        type(value) in (int, float)
+        and isfinite(value)
+        and lower <= value <= upper
+    ):
+        return float(value)
+    raise BusinessError(
+        f"{name} expects a number from {lower} to {upper}", 400, code="invalid_field"
+    )

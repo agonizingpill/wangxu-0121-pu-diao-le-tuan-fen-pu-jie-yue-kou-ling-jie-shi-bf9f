@@ -2,9 +2,17 @@
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
+import socket
 
 
 class Proxy(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        try:
+            self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+
     def forward(self):
         try:
             length = int(self.headers.get("Content-Length", "0"))

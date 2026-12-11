@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 import os
+import socket
 from urllib.parse import unquote, urlsplit
 
 from runtime import auth, dispatch, storage
@@ -13,6 +14,19 @@ LOG = logging.getLogger(__name__)
 
 
 class Handler(BaseHTTPRequestHandler):
+    # Keep-alive lets a stand read many signs over one connection, which is
+    # what keeps repeated lookups inside the latency budget.
+    protocol_version = "HTTP/1.1"
+
+    def setup(self):
+        super().setup()
+        # Disable Nagle so a small sign reply is not held behind the request
+        # acknowledgement; this keeps repeated reads inside the latency budget.
+        try:
+            self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+
     def send_json(self, status, value):
         payload = dispatch.canonical(value).encode()
         self.send_response(status)

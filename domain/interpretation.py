@@ -4,13 +4,12 @@ from datetime import date
 import re
 import unicodedata
 
-from domain import dictionaries, venues, rehearsals, requests
+from domain import dictionaries, venues, rehearsals, requests, pitches
+from domain import accompaniments
 from domain.contract import require_text
-from runtime.errors import BusinessError
 
-NOTE_NAMES = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11}
-SPELLINGS = ("C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
-NOTE = re.compile(r"([a-g])([#b]?)(-?\d)", re.IGNORECASE)
+NOTE_NAMES = pitches.NOTE_NAMES
+NOTE = pitches.NOTE_TEXT
 
 
 @dataclass(frozen=True)
@@ -24,18 +23,6 @@ class Candidate:
 def normalize(value):
     value = unicodedata.normalize("NFKC", value).casefold()
     return " ".join(value.split())
-
-
-def shifted(note, steps):
-    match = NOTE.fullmatch(note)
-    if not match:
-        return None
-    pitch, accidental, octave = match.groups()
-    delta = {"#": 1, "b": -1, "": 0}[accidental.casefold()]
-    midi = (int(octave) + 1) * 12 + NOTE_NAMES[pitch.casefold()] + delta + steps
-    if not 0 <= midi <= 127:
-        return None
-    return f"{SPELLINGS[midi % 12]}{midi // 12 - 1}"
 
 
 def matching_terms(conn, hall, words):
@@ -69,12 +56,10 @@ def resolve_rehearsal(conn, rehearsal_key, selected, show_date):
     return None, slot
 
 
-def interpret(conn, body, role):
-    hall = require_text(body, 'hall', limit=80)
-    rehearsal_key = require_text(body, 'rehearsal', limit=80)
-    words = normalize(require_text(body, 'words'))
-    note = normalize(require_text(body, 'reference_note', default='C4'))
-    show_date = require_text(body, 'date', limit=10)
+def resolve(conn, hall, rehearsal_key, words, note_text, show_date):
+    """Match a request to a dictionary and compute its sounding reference."""
+    words = normalize(words)
+    show_date = show_date or ''
     venue = venues.read_live(conn, hall)
     if venue is None:
         return {'status': 'unavailable', 'reason': 'hall_not_active', 'hall': hall}
@@ -90,7 +75,8 @@ def interpret(conn, body, role):
     warning, slot = resolve_rehearsal(conn, rehearsal_key, best, show_date)
     if warning:
         return {'status': 'clarify', 'reason': warning, 'dictionary': best.key}
-    sounding = shifted(note, best.offset)
+    pitch = pitches.parse_reference(note_text)
+    sounding = pitches.shift(pitch, best.offset)
     if sounding is None:
         return {'status': 'clarify', 'reason': 'invalid_reference_note', 'dictionary': best.key}
     for row in conn.execute('SELECT ref FROM requests_current WHERE rehearsals_ref=? ORDER BY ref', (rehearsal_key,)):
@@ -100,8 +86,27 @@ def interpret(conn, body, role):
             break
     else:
         open_request = None
-    return {
+    tuning = accompaniments.resolve(conn, rehearsal_key)
+    result = {
         'status': 'resolved', 'dictionary': best.key, 'dictionary_version': best.revision,
         'hall_version': venue['revision'], 'rehearsal_version': slot['revision'], 'section': slot['section'],
-        'sounding_note': sounding, 'request': open_request,
+        'sounding_note': sounding.note, 'reference_note': pitch.note, 'request': open_request,
+        '_candidate': best, '_slot': slot, '_pitch': pitch,
     }
+    if tuning is not None:
+        result['tuning_hz'] = pitches.frequency_hz(sounding.midi, tuning['a4_hz'])
+        result['retune_required'] = abs(tuning['a4_hz'] - pitches.LIBRARY_A4_HZ) > 0.05
+        result['accompaniment'] = tuning
+    return result
+
+
+def interpret(conn, body, role):
+    hall = require_text(body, 'hall', limit=80)
+    rehearsal_key = require_text(body, 'rehearsal', limit=80)
+    words = require_text(body, 'words')
+    note = require_text(body, 'reference_note', default='C4')
+    show_date = require_text(body, 'date', limit=10)
+    result = resolve(conn, hall, rehearsal_key, words, note, show_date)
+    for internal in ('_candidate', '_slot', '_pitch'):
+        result.pop(internal, None)
+    return result

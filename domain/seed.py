@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from domain import venues, dictionaries, rehearsals, requests, dispatches
+from domain import venues, dictionaries, rehearsals, requests, dispatches, accompaniments
 from runtime.errors import BusinessError
 
 DATA = Path(__file__).resolve().parents[1] / "fixtures" / "desk.json"
@@ -12,6 +12,7 @@ MODULES = {
     'rehearsals': rehearsals,
     'requests': requests,
     'dispatches': dispatches,
+    'accompaniments': accompaniments,
 }
 
 

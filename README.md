@@ -11,6 +11,8 @@
 | 排练场次 | `rehearsal` | day, section, request | rank, score |
 | 取谱请求 | `request` | performer, rehearsal_key, urgency | rank, score |
 | 发谱回执 | `dispatch` | request_key, locker, delivered | rank, score |
+| 伴奏琴登记 | `accompaniment` | rehearsal_key, kind, a4_hz | rank, score |
+| 校音签 | `tuning-sign` | stand, reference_note | sounding_note, tuning_hz |
 
 首次启动需要 Python 3.11.2，无需安装依赖。数据库默认写到 `data/service.sqlite3`。
 
@@ -40,3 +42,5 @@ python3 -m app call interpret-score-call --body '{"hall": "hall-river", "rehears
 ```
 
 确认数据的在线传播时，查询 `inspect-dispatch` 可读取持久化回执。
+
+参考音可写音名或调音器读数：`A4`、`440Hz`、`0.440kHz` 都读成 A4。`tuning-sign` 把本场实音名按分谱移调算好，并注明对伴奏琴该调到的赫兹数；同场次的签认同一台伴奏琴。见 [校音签](docs/tuning.md)。

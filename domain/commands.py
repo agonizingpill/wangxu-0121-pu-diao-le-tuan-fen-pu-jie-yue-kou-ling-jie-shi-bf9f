@@ -1,5 +1,6 @@
 """CLI and HTTP command table for 谱调 · 乐团分谱借阅口令解释."""
 from domain import venues, dictionaries, rehearsals, requests, dispatches
+from domain import accompaniments, tuning
 
 ALL = ("viewer", "operator", "admin")
 TEAM = ("operator", "admin")
@@ -31,6 +32,14 @@ OPERATIONS = {
     'history-dispatch': (dispatches.history, TEAM),
     'withdraw-dispatch': (dispatches.withdraw, ADMIN),
     'list-dispatch': (dispatches.available, ALL),
+    'accompaniment': (accompaniments.apply, TEAM),
+    'inspect-accompaniment': (accompaniments.inspect, ALL),
+    'history-accompaniment': (accompaniments.history, TEAM),
+    'withdraw-accompaniment': (accompaniments.withdraw, ADMIN),
+    'list-accompaniment': (accompaniments.available, ALL),
+    'tuning-sign': (tuning.issue, TEAM),
+    'inspect-tuning-sign': (tuning.inspect, ALL),
+    'list-tuning-sign': (tuning.available, ALL),
 }
 
 # Reads and policy-sensitive outcomes observe the newest upstream versions.
@@ -59,6 +68,9 @@ NO_REPLAY = frozenset({
     'history-dispatch',
     'withdraw-dispatch',
     'list-dispatch',
+    'tuning-sign',
+    'inspect-tuning-sign',
+    'list-tuning-sign',
 })
 
 

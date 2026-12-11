@@ -31,5 +31,13 @@
     "locker": "B-17",
     "delivered": true,
     "requests": "take-001"
+  },
+  "accompaniments": {
+    "ref": "acc-piano",
+    "rehearsal_key": "r-20261210",
+    "kind": "piano",
+    "a4_hz": 440.0,
+    "fixed_tuning": true,
+    "rehearsals": "r-20261210"
   }
 }
